@@ -298,8 +298,6 @@ def analyze_url(url):
 |--------|---------------|
 | **Arya Gupta** | Core heuristic engine, risk scoring algorithm, URL parsing logic |
 | **Shaurya Parshad** | Reporting system (HTML/JSON), data pipeline, documentation, presentations |
-| **Pradeeshwaran Palanivel** | System validation, performance benchmarking, test case creation |
-| **Munna Chowhan** | CLI interface design, cross-platform compatibility, deployment docs |
 
 ---
 
