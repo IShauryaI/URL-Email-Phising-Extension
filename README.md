@@ -130,13 +130,13 @@ Open `reports/report.html` in your browser to see:
 │  │ URL Parser  │─────→│  Heuristic Engine    │      │
 │  │ (Components)│      │  (10 Parallel Checks)│      │
 │  └─────────────┘      └──────────┬───────────┘      │
-│                                   │                 │
-│                        ┌──────────▼──────────┐      │
-│                        │  Risk Scoring (0-100)│     │
-│                        └──────────┬──────────┘      │
-└───────────────────────────────────┼─────────────────┘
-                                    │
-┌───────────────────────────────────▼────────────────┐
+│                                  │                  │
+│                       ┌──────────▼──────────┐       │
+│                       │ Risk Scoring (0-100)│       │
+│                       └──────────┬──────────┘       │
+└──────────────────────────────────┼──────────────────┘
+                                   │
+┌──────────────────────────────────▼─────────────────┐
 │                  OUTPUT LAYER                      │
 │  Console (Real-time) │ HTML (Visual) │ JSON (API)  │
 └────────────────────────────────────────────────────┘
@@ -289,15 +289,6 @@ def analyze_url(url):
 - [ ] Content-based analysis (HTML inspection)
 - [ ] VirusTotal API integration
 - [ ] Threat intelligence feed aggregation
-
----
-
-## 👥 Team
-
-| Member | Contributions |
-|--------|---------------|
-| **Arya Gupta** | Core heuristic engine, risk scoring algorithm, URL parsing logic |
-| **Shaurya Parshad** | Reporting system (HTML/JSON), data pipeline, documentation, presentations |
 
 ---
 
