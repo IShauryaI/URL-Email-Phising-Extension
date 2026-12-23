@@ -1,0 +1,51 @@
+{
+  "split": "test",
+  "all": {
+    "links": 109377,
+    "accuracy": 90.8,
+    "phishing_caught": 86.4,
+    "false_alarms": 3.8,
+    "precision": 96.6
+  },
+  "source_big": {
+    "links": 107555,
+    "accuracy": 90.8,
+    "phishing_caught": 86.4,
+    "false_alarms": 3.6,
+    "precision": 96.8
+  },
+  "source_feed": {
+    "links": 17,
+    "accuracy": 82.4,
+    "phishing_caught": 82.4
+  },
+  "source_original": {
+    "links": 143,
+    "accuracy": 87.4,
+    "phishing_caught": 88.6,
+    "false_alarms": 13.0,
+    "precision": 68.9
+  },
+  "source_small": {
+    "links": 1662,
+    "accuracy": 90.4,
+    "phishing_caught": 90.1,
+    "false_alarms": 9.3,
+    "precision": 89.8
+  },
+  "links_with_a_path": {
+    "links": 69013,
+    "accuracy": 96.1,
+    "phishing_caught": 96.1,
+    "false_alarms": 3.9,
+    "precision": 94.7
+  },
+  "homepages_only": {
+    "links": 40364,
+    "accuracy": 81.7,
+    "phishing_caught": 77.6,
+    "false_alarms": 3.2,
+    "precision": 98.9
+  },
+  "milliseconds_per_link": 0.13
+}

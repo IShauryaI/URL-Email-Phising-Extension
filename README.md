@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Code Style](https://img.shields.io/badge/code%20style-standard-brightgreen.svg)](https://standardjs.com)
 
-**A transparent, rule-based cybersecurity tool for detecting phishing URLs using explainable heuristics**
+**A phishing link detector that combines a trained model with clear, rule-based reasons**
 
 [Features](#-features) • [Quick Start](#-quick-start) • [How It Works](#-how-it-works) • [Documentation](#-documentation) • [Performance](#-performance)
 
@@ -16,14 +16,14 @@
 
 ## 🎯 Overview
 
-This project implements a **zero-dependency, transparent URL phishing detection system** that prioritizes interpretability and extensibility over black-box machine learning approaches. By employing 10 comprehensive heuristic checks, the system provides clear, auditable reasoning for every security decision.
+This project scores a link from 0 to 100 and explains why it looks risky. A trained model decides the verdict, and the original rules supply the reasons. The detector runs on the Python standard library alone. Links are only read as text and are never opened.
 
 ### Why This Approach?
 
 | Challenge | Our Solution |
 |-----------|--------------|
 | **Blacklist Lag** | Zero-day URL detection through pattern analysis |
-| **ML Opacity** | Transparent, rule-based heuristics with explainable verdicts |
+| **ML Opacity** | Every verdict comes with rule-based reasons and the words that raised the score |
 | **Dependency Hell** | Pure Python 3.9+ standard library—no external packages |
 | **Slow Analysis** | Sub-millisecond URL processing for real-time protection |
 | **Complex Deployment** | 5-minute setup with single-script architecture |
@@ -48,12 +48,12 @@ This project implements a **zero-dependency, transparent URL phishing detection 
 ### 📊 **Risk Scoring System**
 
 ```
-Legitimate:  Score < 40   (Low Risk)
-Suspicious:  40 ≤ Score < 70   (Medium Risk)
-Malicious:   Score ≥ 70   (High Risk)
+Legitimate:  Score < 45   (Low Risk)
+Suspicious:  45 ≤ Score < 80   (Medium Risk)
+Malicious:   Score ≥ 80   (High Risk)
 ```
 
-Each heuristic contributes weighted points (5-40) based on threat severity, with full transparency into the scoring logic.
+The score is the model's estimate that a link is phishing. The points shown next to each reason come from the original rules. Run with `--rules-only` to use those rules alone.
 
 ### 🎨 **Multi-Format Reporting**
 
@@ -156,7 +156,13 @@ Open `reports/report.html` in your browser to see:
 
 ```
 URL-Email-Phising-Extension/
-├── analyze_urls.py           # Core analysis engine + CLI
+├── analyze_urls.py           # CLI, rules and reports
+├── phishing_model.py         # Trained detector (standard library only)
+├── train_model.py            # Trains the detector
+├── evaluate_model.py         # Measures accuracy on unseen websites
+├── link_data.py              # Loads and splits the public datasets
+├── model/                    # Trained weights and test results
+├── tests/                    # Automated tests
 ├── prepare_dataset.py        # Dataset builder (OpenPhish + Tranco)
 ├── sample_urls.txt           # Test URL collection
 ├── data/
@@ -175,15 +181,41 @@ URL-Email-Phising-Extension/
 
 ## 📈 Performance Metrics
 
-| Metric | Result | Notes |
+Measured on **109,377 links from websites the model never saw in training**. The split is by website, so it cannot pass by remembering a site. Full results are in `model/test_results.json`.
+
+| Metric | Trained model | Original rules (20,000-link sample) |
 |--------|--------|-------|
-| **Analysis Speed** | 1ms/URL | Real-time capable |
-| **Detection Accuracy** | 85-92% | On balanced dataset |
-| **False Positive Rate** | 8% | Tunable via thresholds |
-| **Memory Footprint** | <50MB | Lightweight deployment |
-| **Lines of Code** | ~800 | Well-documented |
-| **External Dependencies** | 0 | Zero! |
-| **Deployment Time** | <5 min | Clone + run |
+| **Accuracy** | **90.8%** | 55.0% |
+| **Phishing caught** | 86.4% | 22.5% |
+| **False alarms on safe links** | 3.8% | 5.1% |
+| **Precision** | 96.6% | 84.5% |
+| **Speed** | About 0.1 ms per link | |
+
+| Part of the test set | Links | Accuracy |
+|--------|--------|-------|
+| Links with a path | 69,013 | 96.1% |
+| Homepages only | 40,364 | 81.7% |
+| Second public dataset (balanced) | 1,662 | 90.4% |
+| This project's first dataset | 143 | 87.4% |
+
+**Where it struggles:** a bare homepage gives very little text to judge. Many phishing entries in the public data are normal sites that were hacked, with the harmful path missing. It can also flag small or unknown homepages by mistake.
+
+### How the model works
+
+1. The link is cut into short pieces of text. Each piece has a learned weight.
+2. A set of small decision trees combines that text score with 26 facts about the link, such as its length or whether it uses an IP address.
+3. A short list of verified official sites prevents false alarms on real sign-in pages. Places where anyone can publish, such as Google Sites, are not trusted.
+
+The model never sees `http`, `https`, or `www`, because in the public data those give away which dataset a link came from.
+
+### Train and test it again
+
+```bash
+pip install -r requirements-train.txt
+python train_model.py --data-dir datasets
+python evaluate_model.py --data-dir datasets --split test
+python -m unittest discover tests
+```
 
 ---
 
@@ -195,12 +227,15 @@ URL-Email-Phising-Extension/
 |--------|------|---------|
 | **OpenPhish** | Phishing URLs | Community feed updated every 12h ([feed.txt](https://openphish.com/feed.txt)) |
 | **Tranco** | Legitimate Sites | Research-oriented top sites list ([tranco-list.eu](https://tranco-list.eu)) |
+| **[ealvaradob/phishing-dataset](https://huggingface.co/datasets/ealvaradob/phishing-dataset)** | Both | About 800,000 links, Apache 2.0 |
+| **[pirocheto/phishing-url](https://huggingface.co/datasets/pirocheto/phishing-url)** | Both | 11,430 links, CC BY 4.0 |
 
 ### Statistics
 
-- **Total URLs**: 1,000 (50/50 phishing/legitimate split)
-- **Update Frequency**: On-demand (re-run `prepare_dataset.py`)
-- **Balance**: Ensures unbiased performance evaluation
+- **Training links**: 446,488, including 70,000 homepages of safe sites
+- **Practice links**, used to choose settings: 54,656
+- **Test links**, used once at the end: 109,377
+- `data/urls_labeled.csv` holds the project's first 800 links. Its safe links are all bare homepages, so it is too easy to use alone as a test.
 
 ---
 
@@ -265,7 +300,7 @@ def analyze_url(url):
 ## ⚠️ Limitations & Disclaimer
 
 - **Not PSL-Aware**: Basic domain parsing may mishandle complex TLDs
-- **Heuristic Nature**: Cannot guarantee 100% accuracy; intended as one layer of defense
+- **Not Perfect**: Misses about 14% of phishing links in testing; intended as one layer of defense
 - **No Reputation Checks**: Doesn't query external threat intelligence APIs
 - **Feed Quality**: OpenPhish may occasionally include false positives
 
@@ -335,6 +370,6 @@ Contributions are welcome! Please:
 
 **Built with 🛡️ by Group-4 | University of Windsor**
 
-*Proving that effective cybersecurity doesn't require black-box algorithms*
+*A phishing detector that shows its reasons*
 
 </div>
