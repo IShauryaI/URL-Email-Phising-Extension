@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-URL Lookalike/Phishing Detection System Using Heuristic Analysis
+URL Lookalike/Phishing Detection System
+- A trained model decides the verdict. The original rules explain it.
 - Main CLI script: analyze_urls.py
 - No external dependencies; standard library only.
 - Generates an HTML report and prints a compact summary to the console.
@@ -21,6 +22,8 @@ from dataclasses import dataclass, asdict
 from html import escape
 from typing import Dict, List, Tuple, Optional
 from urllib.parse import urlsplit
+
+import phishing_model
 
 # -----------------------------
 # Configurable lists
@@ -142,7 +145,8 @@ def _fuzzy_brand_in_text(text: str, brands: List[str], threshold: float = 0.88):
 # Core analysis
 # -----------------------------
 
-def analyze_single_url(url: str) -> HeuristicResult:
+def analyze_with_rules(url: str) -> HeuristicResult:
+    """The original rule-based check. It now supplies the reasons for each verdict."""
     url = url.strip()
     if not url:
         return HeuristicResult(url=url, score=0, verdict="Invalid", reasons=["Empty URL"], features={})
@@ -302,6 +306,29 @@ def analyze_single_url(url: str) -> HeuristicResult:
 
     return HeuristicResult(url=url.strip(), score=score, verdict=verdict, reasons=reasons or ["No strong signals found"], features=features)
 
+def analyze_single_url(url: str, rules_only: bool = False) -> HeuristicResult:
+    try:
+        result = analyze_with_rules(url)
+    except ValueError:  # A malformed port or IPv6 address
+        result = HeuristicResult(url=url.strip(), score=0, verdict="Legitimate", reasons=["The address is not formed correctly"], features={})
+    if rules_only or result.verdict == "Invalid":
+        return result
+
+    chance = phishing_model.phishing_chance(url)
+    flagged = chance >= phishing_model.flag_level()
+    result.features["rule_score"] = result.score
+    result.features["model_chance"] = round(chance, 3)
+    result.score = round(chance * 100)
+    result.verdict = "Malicious" if chance >= 0.8 else "Suspicious" if flagged else "Legitimate"
+    if flagged:
+        words = phishing_model.telling_text(url)
+        if words:
+            result.reasons = [r for r in result.reasons if r != "No strong signals found"]
+            result.reasons.append("Wording often seen in phishing links: " + ", ".join(words))
+    elif phishing_model.is_official(phishing_model.normalize(url)):
+        result.reasons = ["Verified official site"]
+    return result
+
 # -----------------------------
 # Reporting
 # -----------------------------
@@ -427,13 +454,15 @@ def save_html_report(html: str, out_path: str) -> None:
         f.write(html)
 
 def main():
-    ap = argparse.ArgumentParser(description="Heuristic URL Lookalike/Phishing Detector (v2)")
+    ap = argparse.ArgumentParser(description="URL Lookalike/Phishing Detector (v3)")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--url", help="Analyze a single URL")
     g.add_argument("--input", help="Path to a file (TXT or CSV with 'url' column)")
     ap.add_argument("--out", default="reports/report.html", help="Path to output HTML report")
     ap.add_argument("--sample", type=int, default=None, help="Randomly sample N URLs (when using --input)")
     ap.add_argument("--json", default=None, help="Optional: path to save raw JSON results")
+
+    ap.add_argument("--rules-only", action="store_true", help="Use only the original rules, without the trained model")
 
     args = ap.parse_args()
 
@@ -444,7 +473,7 @@ def main():
         if args.sample and args.sample < len(urls):
             import random; urls = random.sample(urls, args.sample)
 
-    results = [analyze_single_url(u) for u in urls]
+    results = [analyze_single_url(u, args.rules_only) for u in urls]
 
     if args.json:
         with open(args.json, "w", encoding="utf-8") as jf:
